@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Meine Hör-Box</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #121629; color: #fffffe;
+      display: flex; flex-direction: column; min-height: 100vh;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; gap: 10px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; color: #eebbc3; }
+    .btn-top {
+      background: #232946; color: #fffffe; border: 2px solid #b8c1ec;
+      padding: 8px 14px; border-radius: 20px; font-size: 0.9rem; font-weight: bold;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 15px; margin-bottom: 115px;
+    }
+    .tile {
+      background: #232946; border-radius: 20px; padding: 18px 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; border: 3px solid transparent;
+    }
+    .tile:active { transform: scale(0.96); }
+    .tile.playing { border-color: #4ade80; background: #2b3359; }
+    .emoji { font-size: 2.8rem; margin-bottom: 8px; }
+    .title { font-weight: bold; font-size: 1.05rem; margin-bottom: 4px; }
+    .category { font-size: 0.78rem; color: #b8c1ec; }
+
+    .episode-view { display: none; flex-direction: column; gap: 12px; margin-bottom: 115px; }
+    .episode-item {
+      background: #232946; padding: 15px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer; border: 2px solid transparent;
+    }
+    .episode-item.playing { border-color: #4ade80; background: #2b3359; }
+    .ep-title { font-weight: bold; font-size: 1rem; margin-bottom: 4px; }
+    .ep-date { font-size: 0.8rem; color: #b8c1ec; }
+
+    .player-bar {
+      position:absolute; bottom: 0; left: 0; right: 0;
+      background: #1a1f38; border-top: 2px solid #2e365c;
+      padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; z-index: 100;
+    }
+    .now-playing { flex-grow: 1; overflow: hidden; }
+    .now-title { font-weight: bold; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .now-status { font-size: 0.8rem; color: #4ade80; }
+    .controls { display: flex; gap: 8px; }
+    button.ctrl {
+      background: #eebbc3; color: #121629; border: none;
+      width: 50px; height: 50px; border-radius: 50%; font-size: 1.3rem;
+      font-weight: bold; display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    button.ctrl.dim { background: #232946; color: #fffffe; font-size: 0.95rem; width: auto; padding: 0 14px; border-radius: 25px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <button class="btn-top" id="backBtn" style="display:none;" onclick="showHome()">⬅️ Zurück</button>
+    <h1 id="pageTitle">🎧 Meine Hör-Box</h1>
+    <button class="btn-top" id="timerBtn" onclick="cycleTimer()">⏱️ Aus</button>
+  </header>
+
+  <div class="grid" id="grid">
+    <div class="tile" id="t1" onclick="playStream('t1', '🐭 Die Maus zum Hören', 'wdr-diemaus-live.icecastssl.wdr.de/wdr/diemaus/live/mp3/128/stream.mp3')">
+      <div class="emoji">🐭</div>
+      <div class="title">Die Maus zum Hören</div>
+      <div class="category">Live-Kinderradio</div>
+    </div>
+
+    <div class="tile" id="t2" onclick="openPod('🔎 Checker Tobi', 'feeds.br.de/checkpod-der-podcast-mit-checker-tobi/feed.xml')">
+      <div class="emoji">🔎</div>
+      <div class="title">Checker Tobi</div>
+      <div class="category">Wissens-Podcast</div>
+    </div>
+
+    <div class="tile" id="t3" onclick="openPod('🦜 Kakadu Podcast', 'www.kakadu.de/kakadu-104.xml')">
+      <div class="emoji">🦜</div>
+      <div class="title">Kakadu Podcast</div>
+      <div class="category">Wissen & Fragen</div>
+    </div>
+
+    <div class="tile" id="t4" onclick="openPod('🦁 Anna & die wilden Tiere', 'feeds.br.de/anna-und-die-wilden-tiere/feed.xml')">
+      <div class="emoji">🦁</div>
+      <div class="title">Anna & Tiere</div>
+      <div class="category">Tierwissen-Podcast</div>
+    </div>
+
+    <div class="tile" id="t5" onclick="openPod('🧪 Lachlabor', 'feeds.br.de/lachlabor/feed.xml')">
+      <div class="emoji">🧪</div>
+      <div class="title">Lachlabor</div>
+      <div class="category">Wissen & Experimente</div>
+    </div>
+
+    <div class="tile" id="t6" onclick="playStream('t6', '🎵 TOGGO Radio', 'radio.toggo.de/live/mp3-128/radio.toggo.de/')">
+      <div class="emoji">🎵</div>
+      <div class="title">TOGGO Radio</div>
+      <div class="category">Musik & Spaß</div>
+    </div>
+  </div>
+
+  <div class="episode-view" id="episodeView"></div>
+
+  <div class="player-bar">
+    <div class="now-playing">
+      <div class="now-title" id="nowTitle">Wähle etwas aus!</div>
+      <div class="now-status" id="nowStatus">Bereit</div>
+    </div>
+    <div class="controls">
+      <button class="ctrl dim" onclick="document.getElementById('curtain').style.display='flex'">🌙 Dunkel</button>
+      <button class="ctrl" id="playPauseBtn" onclick="togglePlay()">▶️</button>
+    </div>
+  </div>
+
+  <div id="curtain" onclick="this.style.display='none'" style="display:none; position:absolute; inset:0; background:#000; z-index:999; color:#555; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:20px;">
+    <div style="font-size:3rem; margin-bottom:10px;">🎧</div>
+    <div>Bildschirm schläft – Ton läuft.<br><small>(Tippen zum Aufwecken)</small></div>
+  </div>
+
+  <audio id="audio" preload="none"></audio>
+
+  <script>
+    var audio = document.getElementById('audio');
+    var timerMinutes = 0;
+    var timerTimeout = null;
+
+    function markActive(id) {
+      var all = document.querySelectorAll('.tile, .episode-item');
+      for (var i = 0; i < all.length; i++) { all[i].classList.remove('playing'); }
+      var el = document.getElementById(id);
+      if (el) el.classList.add('playing');
+    }
+
+    function playStream(id, title, path) {
+      markActive(id);
+      startAudio('https://' + path, title);
+    }
+
+    function startAudio(fullUrl, title) {
+      document.getElementById('nowTitle').innerText = title;
+      document.getElementById('nowStatus').innerText = 'Lädt...';
+      audio.src = fullUrl;
+      audio.play().then(function() {
+        document.getElementById('nowStatus').innerText = 'Läuft gerade';
+        document.getElementById('playPauseBtn').innerText = '⏸️';
+      }).catch(function() {
+        document.getElementById('nowStatus').innerText = 'Fehler beim Starten';
+      });
+    }
+
+    function togglePlay() {
+      if (!audio.src) return;
+      if (audio.paused) {
+        audio.play();
+        document.getElementById('playPauseBtn').innerText = '⏸️';
+        document.getElementById('nowStatus').innerText = 'Läuft gerade';
+      } else {
+        audio.pause();
+        document.getElementById('playPauseBtn').innerText = '▶️';
+        document.getElementById('nowStatus').innerText = 'Pause';
+      }
+    }
+
+    function openPod(title, feedPath) {
+      var grid = document.getElementById('grid');
+      var view = document.getElementById('episodeView');
+      grid.style.display = 'none';
+      view.style.display = 'flex';
+      document.getElementById('backBtn').style.display = 'block';
+      document.getElementById('pageTitle').innerText = title;
+      view.innerHTML = '<div style="text-align:center; padding:30px; color:#b8c1ec;">Lade Folgen... ⏳</div>';
+
+      var fullFeed = 'https://' + feedPath;
+      var api = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(fullFeed);
+
+      fetch(api).then(function(r) { return r.json(); }).then(function(data) {
+        if (!data.items || data.items.length === 0) {
+          view.innerHTML = '<div style="text-align:center; padding:30px;">Keine Folgen gefunden.</div>';
+          return;
+        }
+        view.innerHTML = '';
+        var max = data.items.length > 12 ? 12 : data.items.length;
+        for (var i = 0; i < max; i++) {
+          (function(ep, idx) {
+            if (!ep.enclosure || !ep.enclosure.link) return;
+            var div = document.createElement('div');
+            div.className = 'episode-item';
+            div.id = 'ep-' + idx;
+            div.innerHTML = '<div><div class="ep-title">' + ep.title + '</div></div><div style="font-size:1.5rem;">▶️</div>';
+            div.onclick = function() {
+              markActive('ep-' + idx);
+              startAudio(ep.enclosure.link, ep.title);
+            };
+            view.appendChild(div);
+          })(data.items[i], i);
+        }
+      }).catch(function() {
+        view.innerHTML = '<div style="text-align:center; padding:30px; color:#eebbc3;">Fehler beim Laden (WLAN prüfen).</div>';
+      });
+    }
+
+    function showHome() {
+      document.getElementById('episodeView').style.display = 'none';
+      document.getElementById('grid').style.display = 'grid';
+      document.getElementById('backBtn').style.display = 'none';
+      document.getElementById('pageTitle').innerText = '🎧 Meine Hör-Box';
+    }
+
+    var timerInterval = null;
+    function cycleTimer() {
+      if (timerMinutes === 0) timerMinutes = 15;
+      else if (timerMinutes === 15) timerMinutes = 30;
+      else if (timerMinutes === 30) timerMinutes = 45;
+      else timerMinutes = 0;
+
+      clearInterval(timerInterval);
+
+      if (timerMinutes === 0) {
+        document.getElementById('timerBtn').innerText = '⏱️ Aus';
+        return;
+      }
+
+      document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
+
+      timerInterval = setInterval(function() {
+        timerMinutes = timerMinutes - 1;
+        if (timerMinutes > 0) {
+          document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
+        } else {
+          clearInterval(timerInterval);
+          audio.pause();
+          document.getElementById('playPauseBtn').innerText = '▶️';
+          document.getElementById('nowStatus').innerText = 'Schlaf-Timer beendet';
+          document.getElementById('timerBtn').innerText = '⏱️ Aus';
+        }
+      }, 60000);
+    
+
+}
+</script>
+</body>
+</html>
