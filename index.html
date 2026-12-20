@@ -148,6 +148,28 @@
           <div class="title">TOGGO Radio</div>
           <div class="category">Musik & Spaß</div>
         </div>
+
+        <!-- NEU: Zwei weitere beliebte ARD/BR-Kinderpodcasts -->
+        <div class="tile" id="t7" onclick="openPod('📚 Geschichten für Kinder', 'feeds.br.de/geschichten-fuer-kinder/feed.xml')">
+          <div class="emoji">📚</div>
+          <div class="title">Geschichten & Krimis</div>
+          <div class="category">BR Hörspiele (ab 5 J.)</div>
+        </div>
+
+        <div class="tile" id="t8" onclick="openPod('🌙 Betthupferl', 'feeds.br.de/betthupferl/feed.xml')">
+          <div class="emoji">🌙</div>
+          <div class="title">Betthupferl</div>
+          <div class="category">Kurze Gute-Nacht-Storys</div>
+        </div>
+
+        <!-- VORLAGE FÜR EIGENE MP3s (Datei einfach mit auf GitHub hochladen) -->
+        <!--
+        <div class="tile" id="t9" onclick="playLocal('t9', '🐉 Mein Hörspiel', 'hoerspiel1.mp3')">
+          <div class="emoji">🐉</div>
+          <div class="title">Mein Hörspiel</div>
+          <div class="category">Eigenes Hörspiel</div>
+        </div>
+        -->
       </div>
 
       <div class="episode-view" id="episodeView"></div>
@@ -159,7 +181,9 @@
         <div class="now-status" id="nowStatus">Bereit</div>
       </div>
       <div class="controls">
-        <button class="ctrl dim" onclick="document.getElementById('curtain').style.display='block'">🌙 Dunkel</button>
+        <button class="ctrl dim" onclick="skipTime(-15)">⏪ 15s</button>
+        <button class="ctrl dim" onclick="skipTime(30)" style="margin-left:4px;">30s ⏩</button>
+        <button class="ctrl dim" onclick="document.getElementById('curtain').style.display='block'" style="margin-left:4px;">🌙</button>
         <button class="ctrl" id="playPauseBtn" onclick="togglePlay()">▶️</button>
       </div>
     </div>
@@ -175,7 +199,9 @@
   <script>
     var audio = document.getElementById('audio');
     var timerMinutes = 0;
-    var timerTimeout = null;
+    var timerInterval = null;
+    var currentTrackKey = '';
+    var isLiveStream = false;
 
     function markActive(id) {
       var all = document.querySelectorAll('.tile, .episode-item');
@@ -185,26 +211,77 @@
     }
 
     function playStream(id, title, path) {
+      isLiveStream = true;
+      currentTrackKey = '';
       markActive(id);
-      startAudio('https://' + path, title);
+      startAudio('https://' + path, title, false);
     }
 
-    function startAudio(fullUrl, title) {
+    function playLocal(id, title, fileName) {
+      isLiveStream = false;
+      currentTrackKey = 'pos_' + fileName;
+      markActive(id);
+      startAudio(fileName, title, true);
+    }
+
+    function startAudio(fullUrl, title, canResume) {
       document.getElementById('nowTitle').innerText = title;
       document.getElementById('nowStatus').innerText = 'Verbinde...';
       audio.pause();
       audio.src = fullUrl;
       audio.load();
+
+      // Gespeicherte Stelle wiederherstellen (nur bei Podcasts & MP3s)
+      var savedPos = 0;
+      if (canResume && currentTrackKey) {
+        try { savedPos = parseFloat(localStorage.getItem(currentTrackKey)) || 0; } catch (e) {}
+      }
+
       var playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.then(function() {
-          document.getElementById('nowStatus').innerText = 'Läuft gerade';
+          if (savedPos > 5) {
+            audio.currentTime = savedPos;
+            document.getElementById('nowStatus').innerText = 'Läuft weiter ab ' + formatTime(savedPos);
+          } else {
+            document.getElementById('nowStatus').innerText = 'Läuft gerade';
+          }
           document.getElementById('playPauseBtn').innerText = '⏸️';
         }).catch(function(err) {
-          document.getElementById('nowStatus').innerText = 'Tippe unten auf Start';
+          document.getElementById('nowStatus').innerText = 'Tippe rechts auf Start';
           document.getElementById('playPauseBtn').innerText = '▶️';
         });
       }
+    }
+
+    // Position alle 3 Sekunden im Speicher sichern
+    audio.addEventListener('timeupdate', function() {
+      if (!isLiveStream && currentTrackKey && audio.currentTime > 5 && !audio.paused) {
+        try { localStorage.setItem(currentTrackKey, audio.currentTime); } catch (e) {}
+      }
+    });
+
+    // Wenn eine Folge komplett zu Ende gehört wurde, Speicherplatz zurücksetzen
+    audio.addEventListener('ended', function() {
+      if (currentTrackKey) {
+        try { localStorage.removeItem(currentTrackKey); } catch (e) {}
+      }
+      document.getElementById('playPauseBtn').innerText = '▶️';
+      document.getElementById('nowStatus').innerText = 'Folge beendet';
+    });
+
+    function skipTime(seconds) {
+      if (!audio.src || isLiveStream) return;
+      var newTime = audio.currentTime + seconds;
+      if (newTime < 0) newTime = 0;
+      audio.currentTime = newTime;
+      document.getElementById('nowStatus').innerText = 'Position: ' + formatTime(newTime);
+    }
+
+    function formatTime(sec) {
+      var m = Math.floor(sec / 60);
+      var s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s + ' Min.';
     }
 
     function togglePlay() {
@@ -227,6 +304,7 @@
       view.style.display = 'flex';
       document.getElementById('backBtn').style.display = 'block';
       document.getElementById('pageTitle').innerText = title;
+      document.getElementById('scrollArea').scrollTop = 0;
       view.innerHTML = '<div style="text-align:center; padding:30px; color:#b8c1ec;">Lade Folgen... ⏳</div>';
 
       var fullFeed = 'https://' + feedPath;
@@ -238,65 +316,63 @@
           return;
         }
         view.innerHTML = '';
-        var max = data.items.length > 12 ? 12 : data.items.length;
+        var max = data.items.length > 15 ? 15 : data.items.length;
         for (var i = 0; i < max; i++) {
           (function(ep, idx) {
             if (!ep.enclosure || !ep.enclosure.link) return;
+            var trackId = 'pos_' + ep.title.replace(/[^a-zA-Z0-9]/g, '').substring(0, 25);
+            var saved = 0;
+            try { saved = parseFloat(localStorage.getItem(trackId)) || 0; } catch (e) {}
+            var badge = saved > 10 ? '<div class="ep-date" style="color:#4ade80;">▶️ Weiter ab ' + formatTime(saved) + '</div>' : '';
+
             var div = document.createElement('div');
             div.className = 'episode-item';
             div.id = 'ep-' + idx;
-            div.innerHTML = '<div><div class="ep-title">' + ep.title + '</div></div><div style="font-size:1.5rem;">▶️</div>';
+            div.innerHTML = '<div><div class="ep-title">' + ep.title + '</div>' + badge + '</div><div style="font-size:1.5rem;">▶️</div>';
             div.onclick = function() {
+              isLiveStream = false;
+              currentTrackKey = trackId;
               markActive('ep-' + idx);
-              startAudio(ep.enclosure.link, ep.title);
+              startAudio(ep.enclosure.link, ep.title, true);
             };
             view.appendChild(div);
           })(data.items[i], i);
         }
       }).catch(function() {
-        view.innerHTML = '<div style="text-align:center; padding:30px; color:#eebbc3;">Fehler beim Laden (WLAN prüfen).</div>';
-      });
-    }
 
-    function showHome() {
-      document.getElementById('episodeView').style.display = 'none';
-      document.getElementById('grid').style.display = 'flex';
-      document.getElementById('backBtn').style.display = 'none';
-      document.getElementById('pageTitle').innerText = '🎧 Meine Hör-Box';
-      document.getElementById('scrollArea').scrollTop = 0;
-      window.scrollTo(0, 0);
-    }
-
-    var timerInterval = null;
-    function cycleTimer() {
-      if (timerMinutes === 0) timerMinutes = 15;
-      else if (timerMinutes === 15) timerMinutes = 30;
-      else if (timerMinutes === 30) timerMinutes = 45;
-      else timerMinutes = 0;
-
-      clearInterval(timerInterval);
-
-      if (timerMinutes === 0) {
-        document.getElementById('timerBtn').innerText = '⏱️ Aus';
-        return;
-      }
-
-      document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
-
-      timerInterval = setInterval(function() {
-        timerMinutes = timerMinutes - 1;
-        if (timerMinutes > 0) {
-          document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
-        } else {
-          clearInterval(timerInterval);
-          audio.pause();
-          document.getElementById('playPauseBtn').innerText = '▶️';
-          document.getElementById('nowStatus').innerText = 'Schlaf-Timer beendet';
-          document.getElementById('timerBtn').innerText = '⏱️ Aus';
-        }
-      }, 60000);
-    
-
+view.innerHTML = 'Fehler beim Laden (WLAN prüfen).';
+});
+}
+function showHome() {
+document.getElementById('episodeView').style.display = 'none';
+document.getElementById('grid').style.display = 'flex';
+document.getElementById('backBtn').style.display = 'none';
+document.getElementById('pageTitle').innerText = '🎧 Meine Hör-Box';
+document.getElementById('scrollArea').scrollTop = 0;
+}
+function cycleTimer() {
+if (timerMinutes === 0) timerMinutes = 15;
+else if (timerMinutes === 15) timerMinutes = 30;
+else if (timerMinutes === 30) timerMinutes = 45;
+else timerMinutes = 0;
+clearInterval(timerInterval);
+if (timerMinutes === 0) {
+document.getElementById('timerBtn').innerText = '⏱️ Aus';
+return;
+}
+document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
+timerInterval = setInterval(function() {
+timerMinutes = timerMinutes - 1;
+if (timerMinutes > 0) {
+document.getElementById('timerBtn').innerText = '⏱️ ' + timerMinutes + 'm';
+} else {
+clearInterval(timerInterval);
+audio.pause();
+document.getElementById('playPauseBtn').innerText = '▶️';
+document.getElementById('nowStatus').innerText = 'Schlaf-Timer beendet';
+document.getElementById('timerBtn').innerText = '⏱️ Aus';
+}
+}, 60000);
 }
 </script>
 </body>
