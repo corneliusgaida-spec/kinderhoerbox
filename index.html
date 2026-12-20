@@ -149,7 +149,7 @@
     </div>
   </div>
 
-  <div id="curtain" onclick="this.style.display='none'" style="display:none; position:absolute; inset:0; background:#000; z-index:999; color:#555; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:20px;">
+  <div id="curtain" onclick="this.style.display='none'" style="display:none; position:absolute; top:0; left:0; right:0; bottom:0; width:100vw; height:100vh; background:#000000; z-index:9999; color:#555555; text-align:center; padding-top:35vh;">
     <div style="font-size:3rem; margin-bottom:10px;">🎧</div>
     <div>Bildschirm schläft – Ton läuft.<br><small>(Tippen zum Aufwecken)</small></div>
   </div>
@@ -244,9 +244,10 @@
 
     function showHome() {
       document.getElementById('episodeView').style.display = 'none';
-      document.getElementById('grid').style.display = 'grid';
+      document.getElementById('grid').style.display = 'flex';
       document.getElementById('backBtn').style.display = 'none';
       document.getElementById('pageTitle').innerText = '🎧 Meine Hör-Box';
+      window.scrollTo(0, 0);
     }
 
     var timerInterval = null;
