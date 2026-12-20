@@ -6,16 +6,26 @@
   <title>Meine Hör-Box</title>
   <style>
     * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0; padding: 15px;
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #121629; color: #fffffe;
     }
+    .app-shell {
+      display: -webkit-flex; display: flex;
+      -webkit-flex-direction: column; flex-direction: column;
+      height: 100%; width: 100%;
+    }
     header {
+      -webkit-flex-shrink: 0; flex-shrink: 0;
       display: -webkit-flex; display: flex;
       -webkit-justify-content: space-between; justify-content: space-between;
       -webkit-align-items: center; align-items: center;
-      margin-bottom: 15px;
+      padding: 14px 15px;
+      background-color: #121629;
+      border-bottom: 1px solid #232946;
     }
     h1 { margin: 0; font-size: 1.25rem; color: #eebbc3; }
     .btn-top {
@@ -23,12 +33,18 @@
       padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold;
     }
 
-    /* Kachel-Raster über Flexbox (kompatibel mit alten iPhones) */
+    /* Nur dieser mittlere Bereich scrollt */
+    .scroll-area {
+      -webkit-flex: 1; flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 15px;
+    }
+
     .grid {
       display: -webkit-flex; display: flex;
       -webkit-flex-wrap: wrap; flex-wrap: wrap;
       -webkit-justify-content: space-between; justify-content: space-between;
-      padding-bottom: 100px;
     }
     .tile {
       width: 48%;
@@ -45,11 +61,9 @@
     .title { font-weight: bold; font-size: 0.95rem; margin-bottom: 3px; line-height: 1.2; }
     .category { font-size: 0.72rem; color: #b8c1ec; }
 
-    /* Episoden-Liste */
     .episode-view {
       display: none;
       -webkit-flex-direction: column; flex-direction: column;
-      padding-bottom: 100px;
     }
     .episode-item {
       background: #232946; padding: 14px; border-radius: 14px;
@@ -62,15 +76,14 @@
     .episode-item.playing { border-color: #4ade80; background: #2b3359; }
     .ep-title { font-weight: bold; font-size: 0.95rem; padding-right: 10px; }
 
-    /* Player-Leiste unten */
+    /* Player-Leiste sitzt jetzt fest im Flexbox-Rahmen unten */
     .player-bar {
-      position:absolute; bottom: 0; left: 0; right: 0;
+      -webkit-flex-shrink: 0; flex-shrink: 0;
       background: #1a1f38; border-top: 2px solid #2e365c;
       padding: 10px 14px;
       display: -webkit-flex; display: flex;
       -webkit-align-items: center; align-items: center;
       -webkit-justify-content: space-between; justify-content: space-between;
-      z-index: 100;
     }
     .now-playing { flex: 1; min-width: 0; padding-right: 8px; }
     .now-title { font-weight: bold; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -91,65 +104,68 @@
   </style>
 </head>
 <body>
+  <div class="app-shell">
+    <header>
+      <button class="btn-top" id="backBtn" style="display:none;" onclick="showHome()">⬅️ Zurück</button>
+      <h1 id="pageTitle">🎧 Meine Hör-Box</h1>
+      <button class="btn-top" id="timerBtn" onclick="cycleTimer()">⏱️ Aus</button>
+    </header>
 
-  <header>
-    <button class="btn-top" id="backBtn" style="display:none;" onclick="showHome()">⬅️ Zurück</button>
-    <h1 id="pageTitle">🎧 Meine Hör-Box</h1>
-    <button class="btn-top" id="timerBtn" onclick="cycleTimer()">⏱️ Aus</button>
-  </header>
+    <div class="scroll-area" id="scrollArea">
+      <div class="grid" id="grid">
+        <div class="tile" id="t1" onclick="playStream('t1', '🐭 Die Maus zum Hören', 'wdr-diemaus-live.icecastssl.wdr.de/wdr/diemaus/live/mp3/128/stream.mp3')">
+          <div class="emoji">🐭</div>
+          <div class="title">Die Maus zum Hören</div>
+          <div class="category">Live-Kinderradio</div>
+        </div>
 
-  <div class="grid" id="grid">
-    <div class="tile" id="t1" onclick="playStream('t1', '🐭 Die Maus zum Hören', 'wdr-diemaus-live.icecast.wdr.de/wdr/diemaus/live/mp3/128/stream.mp3')">
-      <div class="emoji">🐭</div>
-      <div class="title">Die Maus zum Hören</div>
-      <div class="category">Live-Kinderradio</div>
+        <div class="tile" id="t2" onclick="openPod('🔎 Checker Tobi', 'feeds.br.de/checkpod-der-podcast-mit-checker-tobi/feed.xml')">
+          <div class="emoji">🔎</div>
+          <div class="title">Checker Tobi</div>
+          <div class="category">Wissens-Podcast</div>
+        </div>
+
+        <div class="tile" id="t3" onclick="openPod('🦜 Kakadu Podcast', 'www.kakadu.de/kakadu-104.xml')">
+          <div class="emoji">🦜</div>
+          <div class="title">Kakadu Podcast</div>
+          <div class="category">Wissen & Fragen</div>
+        </div>
+
+        <div class="tile" id="t4" onclick="openPod('🦁 Anna & die wilden Tiere', 'feeds.br.de/anna-und-die-wilden-tiere/feed.xml')">
+          <div class="emoji">🦁</div>
+          <div class="title">Anna & Tiere</div>
+          <div class="category">Tierwissen-Podcast</div>
+        </div>
+
+        <div class="tile" id="t5" onclick="openPod('🧪 Lachlabor', 'feeds.br.de/lachlabor/feed.xml')">
+          <div class="emoji">🧪</div>
+          <div class="title">Lachlabor</div>
+          <div class="category">Wissen & Experimente</div>
+        </div>
+
+        <div class="tile" id="t6" onclick="playStream('t6', '🎵 TOGGO Radio', 'stream.toggo.de/live/mp3-128/streams.toggo.de/')">
+          <div class="emoji">🎵</div>
+          <div class="title">TOGGO Radio</div>
+          <div class="category">Musik & Spaß</div>
+        </div>
+      </div>
+
+      <div class="episode-view" id="episodeView"></div>
     </div>
 
-    <div class="tile" id="t2" onclick="openPod('🔎 Checker Tobi', 'feeds.br.de/checkpod-der-podcast-mit-checker-tobi/feed.xml')">
-      <div class="emoji">🔎</div>
-      <div class="title">Checker Tobi</div>
-      <div class="category">Wissens-Podcast</div>
-    </div>
-
-    <div class="tile" id="t3" onclick="openPod('🦜 Kakadu Podcast', 'www.kakadu.de/kakadu-104.xml')">
-      <div class="emoji">🦜</div>
-      <div class="title">Kakadu Podcast</div>
-      <div class="category">Wissen & Fragen</div>
-    </div>
-
-    <div class="tile" id="t4" onclick="openPod('🦁 Anna & die wilden Tiere', 'feeds.br.de/anna-und-die-wilden-tiere/feed.xml')">
-      <div class="emoji">🦁</div>
-      <div class="title">Anna & Tiere</div>
-      <div class="category">Tierwissen-Podcast</div>
-    </div>
-
-    <div class="tile" id="t5" onclick="openPod('🧪 Lachlabor', 'feeds.br.de/lachlabor/feed.xml')">
-      <div class="emoji">🧪</div>
-      <div class="title">Lachlabor</div>
-      <div class="category">Wissen & Experimente</div>
-    </div>
-
-    <div class="tile" id="t6" onclick="playStream('t6', '🎵 TOGGO Radio', 'radio.toggo.de/live/mp3-128/streams.toggo.de/')">
-      <div class="emoji">🎵</div>
-      <div class="title">TOGGO Radio</div>
-      <div class="category">Musik & Spaß</div>
+    <div class="player-bar">
+      <div class="now-playing">
+        <div class="now-title" id="nowTitle">Wähle etwas aus!</div>
+        <div class="now-status" id="nowStatus">Bereit</div>
+      </div>
+      <div class="controls">
+        <button class="ctrl dim" onclick="document.getElementById('curtain').style.display='block'">🌙 Dunkel</button>
+        <button class="ctrl" id="playPauseBtn" onclick="togglePlay()">▶️</button>
+      </div>
     </div>
   </div>
 
-  <div class="episode-view" id="episodeView"></div>
-
-  <div class="player-bar">
-    <div class="now-playing">
-      <div class="now-title" id="nowTitle">Wähle etwas aus!</div>
-      <div class="now-status" id="nowStatus">Bereit</div>
-    </div>
-    <div class="controls">
-      <button class="ctrl dim" onclick="document.getElementById('curtain').style.display='flex'">🌙 Dunkel</button>
-      <button class="ctrl" id="playPauseBtn" onclick="togglePlay()">▶️</button>
-    </div>
-  </div>
-
-  <div id="curtain" onclick="this.style.display='none'" style="display:none; position:absolute; top:0; left:0; right:0; bottom:0; width:100vw; height:100vh; background:#000000; z-index:9999; color:#555555; text-align:center; padding-top:35vh;">
+  <div id="curtain" onclick="this.style.display='none'" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:#000000; z-index:9999; color:#555555; text-align:center; padding-top:38%;">
     <div style="font-size:3rem; margin-bottom:10px;">🎧</div>
     <div>Bildschirm schläft – Ton läuft.<br><small>(Tippen zum Aufwecken)</small></div>
   </div>
@@ -247,6 +263,7 @@
       document.getElementById('grid').style.display = 'flex';
       document.getElementById('backBtn').style.display = 'none';
       document.getElementById('pageTitle').innerText = '🎧 Meine Hör-Box';
+      document.getElementById('scrollArea').scrollTop = 0;
       window.scrollTo(0, 0);
     }
 
